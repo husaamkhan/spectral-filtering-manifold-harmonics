@@ -1,15 +1,12 @@
 import argparse
-import numpy as np
-import geomproc
 
+import geomproc
+import numpy as np
 
 uniform_laplacian = True
 mesh = None
 
-
 def calculate_voronoi_areas():
-	global mesh
-
 	voronoi_areas = np.zeros(len(mesh.vertex))
 
 	for face in mesh.face:
@@ -47,9 +44,17 @@ def calculate_voronoi_areas():
 			cot_j = cos_j / np.sin(angles[1])
 			cot_k = cos_k / np.sin(angles[2])
 
-			voronoi_areas[face[0]] += (length_ij * cot_k + length_ik * cot_j) / 8.0
-			voronoi_areas[face[1]] += (length_ij * cot_k + length_jk * cot_i) / 8.0
-			voronoi_areas[face[2]] += (length_ik * cot_j + length_jk * cot_i) / 8.0
+			voronoi_areas[face[0]] += (
+					length_ij * cot_k + length_ik * cot_j
+					) / 8.0
+
+			voronoi_areas[face[1]] += (
+					length_ij * cot_k + length_jk * cot_i
+					) / 8.0
+
+			voronoi_areas[face[2]] += (
+					length_ik * cot_j + length_jk * cot_i
+					) / 8.0
 
 	return voronoi_areas
 
@@ -57,16 +62,23 @@ def calculate_voronoi_areas():
 # Computes inner product to calcualte the coefficients for linear combinations
 # of eigenvector elements that represents coordinate signal
 def compute_combination(eigenvectors):
-	global uniform_laplacian
-
 	if uniform_laplacian:
 		return eigenvectors.T @ mesh.vertex
 
 	else:
 		D = np.diag(calculate_voronoi_areas())
 		return eigenvectors.T @ np.linalg.solve(D, mesh.vertex)
-	
 
+
+# For any eigenvalue that is outside of the range [freq_min, freq_max], filters
+# out the eigenvalue by zeroing the corresponding coefficient
+def filter_frequencies(coefficients, eigenvalues, freq_min, freq_max):
+	for i in range(len(eigenvalues)):
+		if eigenvalues[i] > freq_max or eigenvalues[i] < freq_min:
+			coefficients[i] = 0
+
+	return coefficients
+	
 
 def main():
 	global mesh
@@ -136,8 +148,11 @@ def main():
 	eigenvalues, eigenvectors = np.linalg.eig(laplacian)
 
 	coefficients = compute_combination(eigenvectors)
+	coefficients = filter_frequencies(coefficients, eigenvalues,
+								   args.frequency_min, args.frequency_max)
 
 	print(coefficients)
+
 
 if __name__ == "__main__":
 	main()
