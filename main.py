@@ -59,11 +59,31 @@ def calculate_voronoi_areas():
 # combinations of eigenvector elements that represent coordinate signal
 def compute_combination(eigenvectors):
     if uniform_laplacian:
-        return eigenvectors.T @ mesh.vertex
+        # Check if eigenvectors are orthonormal
+        if np.allclose(eigenvectors.conj().T @ eigenvectors, np.eye(len(eigenvectors))):
+            return eigenvectors.conj().T @ mesh.vertex
+
+        else:
+            gram_matrix = eigenvectors.conj().T @ eigenvectors
+            right_hand_side = eigenvectors.conj().T @ mesh.vertex
+
+            return np.linalg.solve(gram_matrix, right_hand_side)
 
     else:
         D = np.diag(1.0 / (2.0 * calculate_voronoi_areas()))
-        return eigenvectors.T @ D @ mesh.vertex
+
+        # Check if eigenvectors are orthonormal under the weighted
+        # inner product
+        if np.allclose(
+            eigenvectors.conj().T @ D @ eigenvectors, np.eye(len(eigenvectors))
+        ):
+            return eigenvectors.conj().T @ D @ mesh.vertex
+
+        else:
+            gram_matrix = eigenvectors.conj().T @ D @ eigenvectors
+            right_hand_side = eigenvectors.conj().T @ D @ mesh.vertex
+
+            return np.linalg.solve(gram_matrix, right_hand_side)
 
 
 # For any eigenvalue that is outside of the range [freq_min, freq_max], filters
@@ -177,9 +197,9 @@ def main():
     if args.filter:
         if args.filter_range_min != None:
             np.abs(args.filter_range_min)
-        
+
         if args.filter_range_max != None:
-            np.abs(args.filter_range_max),
+            (np.abs(args.filter_range_max),)
 
         coefficients = filter_frequencies(
             coefficients,
@@ -191,9 +211,9 @@ def main():
     elif args.amplify != None:
         if args.amp_range_min != None:
             np.abs(args.amp_range_min)
-        
+
         if args.amp_range_max != None:
-            np.abs(args.amp_range_max),
+            (np.abs(args.amp_range_max),)
 
         coefficients = amplify_frequencies(
             coefficients,
