@@ -58,32 +58,34 @@ def calculate_voronoi_areas():
 # Computes inner product to calculate the coefficients for linear
 # combinations of eigenvector elements that represent coordinate signal
 def compute_combination(eigenvectors):
+    # Combination coefficients are calculated with inner product if they are
+    # orthonormal.
+
+    # Eigenvector orthonormality is not guaranteed, which results in
+    # poor reconstruction. If eigenvectors are not orthogonal, then there may be
+    # overlapping contributions to coefficients for eigenvectors that are in
+    # similar directions. If they are not unit vectors, then the coefficients
+    # will be scaled by the squared magnitude of the vector.
+
+    # If eigenvectors are not orthonormal, solves the system Gc = b, where G is
+    # Gram matrix, c is the coefficients, and b is the inner product
     if uniform_laplacian:
-        # Check if eigenvectors are orthonormal
-        if np.allclose(eigenvectors.conj().T @ eigenvectors, np.eye(len(eigenvectors))):
-            return eigenvectors.conj().T @ mesh.vertex
-
-        else:
-            gram_matrix = eigenvectors.conj().T @ eigenvectors
-            right_hand_side = eigenvectors.conj().T @ mesh.vertex
-
-            return np.linalg.solve(gram_matrix, right_hand_side)
+        gram_matrix = eigenvectors.conj().T @ eigenvectors
+        inner_product = eigenvectors.conj().T @ mesh.vertex
 
     else:
         D = np.diag(1.0 / (2.0 * calculate_voronoi_areas()))
+        gram_matrix = eigenvectors.conj().T @ D @ eigenvectors
+        inner_product = eigenvectors.conj().T @ D @ mesh.vertex
 
-        # Check if eigenvectors are orthonormal under the weighted
-        # inner product
-        if np.allclose(
-            eigenvectors.conj().T @ D @ eigenvectors, np.eye(len(eigenvectors))
-        ):
-            return eigenvectors.conj().T @ D @ mesh.vertex
+    # Orthonormality check
+    if np.allclose(
+        gram_matrix, np.eye(len(eigenvectors))
+    ):
+        return inner_product
 
-        else:
-            gram_matrix = eigenvectors.conj().T @ D @ eigenvectors
-            right_hand_side = eigenvectors.conj().T @ D @ mesh.vertex
-
-            return np.linalg.solve(gram_matrix, right_hand_side)
+    else:
+        return np.linalg.solve(gram_matrix, inner_product)
 
 
 # For any eigenvalue that is outside of the range [freq_min, freq_max], filters
